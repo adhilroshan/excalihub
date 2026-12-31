@@ -1,210 +1,112 @@
 # ExcaliHub
 
-A Chrome extension that saves your [Excalidraw](https://excalidraw.com) drawings directly to a private GitHub repository.
+A Chrome extension (Manifest V3, v1.1.5) that saves your [Excalidraw](https://excalidraw.com) drawings directly to a private GitHub repository, with an integrated file browser sidebar and optional AI chat/diagram assistance via OpenRouter.
 
-## Features
+## Current Status
 
-- 🎨 **Seamless Integration** - Works directly with Excalidraw in your browser
-- 💾 **One-Click Save** - Save drawings to your GitHub repository with a single click
-- 📂 **Saved Files Sidebar** - Browse and load your saved drawings directly from Excalidraw
-- 🔐 **Secure Authentication** - Uses GitHub Device Flow (no passwords stored)
-- 📁 **Organized Storage** - Automatically organizes drawings by date and filename
-- ⚙️ **Customizable** - Configure your repository, branch, and save path
+**Active / Feature-rich (v1.1.5).** Core GitHub save/load workflows, sidebar file management, thumbnail caching, theme toggling, keyboard shortcuts, and OpenRouter AI chat with canvas tools (using port-based streaming and OpenAI function-calling format) are implemented.
 
-## Installation
+## Key Features
 
-### From Chrome Web Store (Coming Soon)
+- **One-Click & Quick Save** — Save drawings from the popup or press `Ctrl+Shift+S` (`Cmd+Shift+S` on macOS) from anywhere in Chrome while Excalidraw is active, with toast notifications and conflict detection (Overwrite, Rename with `_v2` suffix, or Cancel).
+- **Saved Files Sidebar** — Browse, search, sort (by name or size, ascending/descending), preview with cached thumbnails (7-day TTL via `OffscreenCanvas`), load, and delete `.excalidraw` files directly from Excalidraw.
+- **GitHub OAuth Device Flow** — Authenticate without storing passwords; tokens are saved in `chrome.storage.local`.
+- **AI Chat & Diagram Tools (OpenRouter)** — Optional AI chat panel with port-based streaming, dynamic model selector (fetched from OpenRouter), and canvas interaction tools (`canvas_read`, `canvas_apply`, `canvas_delete`, `canvas_modify`) in OpenAI function-calling format.
+- **Theme Support & Modern Settings UI** — Dark/light theme toggle across the sidebar, popup, and redesigned options page.
+- **Customizable Storage** — Configure GitHub owner, repository, branch, and folder path.
 
-Visit the Chrome Web Store and click "Add to Chrome".
+See [FEATURES.md](FEATURES.md) for the detailed feature summary.
 
-### Manual Installation
+## Tech Stack
 
-1. Clone or download this repository:
+- Chrome Extension **Manifest V3** (vanilla JavaScript, HTML, CSS)
+- **GitHub REST API & OAuth Device Flow**
+- **OpenRouter API** (optional AI chat & diagram generation)
+- Browser APIs: `chrome.storage`, `chrome.runtime` ports, `chrome.commands`, `chrome.alarms`, `OffscreenCanvas`
+
+## Installation (Manual / Unpacked)
+
+> Chrome Web Store listing is not yet published.
+
+1. Clone this repository:
    ```bash
    git clone https://github.com/adhilroshan/excalihub.git
    ```
-
-2. Open Chrome and navigate to `chrome://extensions/`
-
-3. Enable **Developer mode** (toggle in the top right)
-
-4. Click **Load unpacked** and select the `excalihub` folder
+2. Open Chrome and navigate to `chrome://extensions/`.
+3. Enable **Developer mode** (top right).
+4. Click **Load unpacked** and select the `excalihub` directory.
 
 ## Setup
 
 ### 1. Create a GitHub OAuth App
 
-1. Go to [GitHub Developer Settings](https://github.com/settings/developers)
-2. Click **OAuth Apps** → **New OAuth App**
-3. Fill in the details:
-   - **Application name**: ExcaliHub (or your preferred name)
-   - **Homepage URL**: `https://excalidraw.com`
-   - **Authorization callback URL**: `https://excalidraw.com` (can be any URL, not used with Device Flow)
-4. **Important**: Enable **Device Flow** for this OAuth App
-5. Copy your **Client ID**
+1. Go to [GitHub Developer Settings](https://github.com/settings/developers) → **OAuth Apps** → **New OAuth App**.
+2. Set **Homepage URL** and **Authorization callback URL** to `https://excalidraw.com`.
+3. Enable **Device Flow** for the app.
+4. Copy the **Client ID**.
 
-### 2. Configure the Extension
+### 2. Configure the Client ID
 
-1. Click the ExcaliHub extension icon
-2. Click **Settings** (gear icon)
-3. Open `background.js` in a text editor
-4. Replace the `CLIENT_ID` value with your OAuth App's Client ID:
+1. Open `background.js` and replace the placeholder value:
    ```javascript
    const CLIENT_ID = "YOUR_CLIENT_ID_HERE";
    ```
-5. Reload the extension in `chrome://extensions/`
+2. Reload the extension in `chrome://extensions/`.
 
-### 3. Connect Your GitHub Account
+### 3. Connect GitHub & Configure Repository
 
-1. Click the extension icon
-2. Click **Connect GitHub**
-3. A browser tab will open to `github.com/login/device`
-4. Enter the code displayed in the extension
-5. Authorize the application
-
-### 4. Configure Repository Settings
-
-1. Open extension **Settings**
-2. Fill in:
-   - **Owner**: Your GitHub username or organization
-   - **Repository**: Repository name (must exist)
+1. Click the ExcaliHub extension icon and select **Connect GitHub**.
+2. Open `github.com/login/device`, enter the displayed code, and authorize.
+3. Open **Settings** and configure:
+   - **Owner**: GitHub username or organization
+   - **Repository**: Target repository name (must already exist)
    - **Branch**: Branch to save to (default: `main`)
-   - **Save path**: Folder path within the repo (default: `drawings/`)
-3. Click **Save Settings**
+   - **Save path**: Folder path in the repo (default: `drawings/`)
+4. (Optional) Add an OpenRouter API key and select a preferred model in Settings to enable the AI chat panel.
 
-## Usage
+## Project Structure
 
-### Saving a Drawing
-
-1. Open [Excalidraw](https://excalidraw.com) and create your drawing
-2. Click the ExcaliHub extension icon
-3. (Optional) Edit the filename
-4. Click **Save to GitHub**
-5. Your drawing is saved as an `.excalidraw` file to your configured repository
-
-### Browsing & Loading Saved Files
-
-When you visit Excalidraw, the **ExcaliHub sidebar** automatically appears on the right side:
-
-1. The sidebar lists all `.excalidraw` files from your configured GitHub repository
-2. Click the **refresh button** to reload the file list
-3. Click any file to **load it into your canvas** (replaces the current scene)
-4. Use the **close button (X)** to hide the sidebar
-5. Click the **floating ExcaliHub button** (bottom-right corner) to reopen it
-
-## Architecture
-
-```
-┌─────────────────┐
-│   popup.js      │  ← Extension popup UI (save drawings)
-│   popup.html    │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  background.js  │  ← Service worker: Auth, GitHub API, file list/load
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  content.js     │  ← Injected sidebar: file browser + scene loader
-└─────────────────┘
+```text
+excalihub/
+├── manifest.json       # Extension manifest (MV3, v1.1.5)
+├── background.js       # Service worker (GitHub API, OAuth, thumbnails, OpenRouter AI)
+├── content.js          # Excalidraw sidebar, thumbnails, search/sort, AI chat panel
+├── popup.html / .js    # Extension popup UI (save & conflict handling)
+├── options.html / .js  # Settings page (repo config, theme, AI model & key)
+├── icons/              # Extension icons (16, 48, 128px)
+├── docs/plans/         # AI integration design & implementation plans
+├── FEATURES.md         # Feature update summary
+├── CONTRIBUTING.md     # Contribution guidelines
+├── SECURITY.md         # Security policy
+└── LICENSE             # MIT License
 ```
 
-### Components
+## Permissions
 
-- **background.js**: Handles OAuth Device Flow, token storage, GitHub API calls (save, list, load)
-- **content.js**: Extracts scene data and injects the sidebar into excalidraw.com
-- **popup.js/popup.html**: Main extension popup interface for saving drawings
-- **options.js/options.html**: Settings page for configuration
-
-### Message Types
-
-| Message | Direction | Description |
-|---------|-----------|-------------|
-| `GET_SCENE` | popup → content | Extract current Excalidraw scene |
-| `SAVE_SCENE` | popup → background | Save scene to GitHub |
-| `LIST_FILES` | content → background | List all `.excalidraw` files from repo |
-| `LOAD_FILE` | content → background | Load a specific file's content |
-| `START_AUTH` | popup/options → background | Start GitHub Device Flow |
-| `GET_AUTH_STATUS` | popup/options → background | Check authentication status |
-| `SIGN_OUT` | options → background | Clear stored token |
+- `storage` — Persist auth token, settings, sort preferences, and cached thumbnails
+- `activeTab` & `scripting` — Interact with the active Excalidraw tab
+- `tabs` — Query for open Excalidraw tabs
+- `alarms` — Background scheduling support
+- Host permissions: `https://excalidraw.com/*`, `https://api.github.com/*`, `https://github.com/*`, `https://openrouter.ai/*`
 
 ## Security
 
-- 🔒 **No passwords stored** - Uses GitHub's OAuth Device Flow
-- 🔒 **Token stored securely** - Access token saved in Chrome's local storage
-- 🔒 **Private repositories** - Your drawings stay in your private repos
-- ⚠️ **Client ID is public** - The OAuth Client ID in `background.js` is visible but safe (it's not a secret)
+- No GitHub passwords are stored; authentication uses GitHub OAuth Device Flow.
+- Tokens and optional OpenRouter API keys are stored locally in `chrome.storage.local`.
+- The OAuth Client ID in `background.js` is intentionally public and not a secret.
+- See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
-## Development
+## Known Gaps / Next Steps
 
-### Project Structure
+- Chrome Web Store publishing is not yet complete.
+- Manual edit of `CLIENT_ID` in `background.js` is currently required for self-hosted setups.
+- Automated tests / build pipeline are not present (plain unpacked JS extension).
 
-```
-excalihub/
-├── manifest.json      # Extension manifest (MV3)
-├── background.js      # Service worker
-├── content.js         # Content script
-├── popup.html         # Popup UI
-├── popup.js
-├── options.html       # Settings page
-├── options.js
-├── icons/             # Extension icons
-│   ├── icon16.png
-│   ├── icon48.png
-│   └── icon128.png
-├── README.md
-├── LICENSE
-└── .gitignore
-```
+## Contributing & License
 
-### Permissions
-
-The extension requires the following permissions:
-
-- `storage`: Save authentication token and settings
-- `activeTab`: Access current Excalidraw tab
-- `scripting`: Inject content script
-- `tabs`: Query for Excalidraw tab
-
-## Troubleshooting
-
-### "Not configured" error
-- Make sure you've filled in the Owner and Repository fields in Settings
-
-### Authentication fails
-- Verify your OAuth App has Device Flow enabled
-- Check that the Client ID in `background.js` is correct
-- The OAuth app must be registered under your GitHub account
-
-### Save fails with 404
-- Verify the repository exists and you have write access
-- Check that the branch name is correct
-- Ensure the save path doesn't start with `/`
-
-### Empty canvas error
-- Make sure your Excalidraw canvas has at least one element
-
-## Contributing
-
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under the [MIT License](LICENSE).
 
 ## Support
 
-- 🐛 **Bug Reports**: [Open an issue](https://github.com/adhilroshan/excalihub/issues)
-- 💡 **Feature Requests**: [Open an issue](https://github.com/adhilroshan/excalihub/issues)
-- 📧 **Questions**: [Open a discussion](https://github.com/adhilroshan/excalihub/discussions)
-
-## Acknowledgments
-
-- [Excalidraw](https://excalidraw.com) - The amazing drawing tool this extension works with
-- [GitHub](https://github.com) - For the OAuth Device Flow and API
-
----
-
-Made with ❤️ for the Excalidraw community
+- **Bug Reports / Feature Requests:** [GitHub Issues](https://github.com/adhilroshan/excalihub/issues)
+- **Questions:** [GitHub Discussions](https://github.com/adhilroshan/excalihub/discussions)
